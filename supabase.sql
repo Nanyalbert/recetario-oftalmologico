@@ -27,6 +27,7 @@ create table if not exists public.profiles (
   institution_id uuid not null references public.institutions(id) on delete cascade,
   doctor_id uuid references public.doctors(id) on delete set null,
   role text not null default 'doctor' check (role in ('doctor','admin')),
+  capture_only boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -63,8 +64,25 @@ as $$ select p.institution_id from public.profiles p where p.user_id = (select a
 create or replace function private.is_institution_admin()
 returns boolean language sql stable security definer set search_path = ''
 as $$ select exists(select 1 from public.profiles p where p.user_id = (select auth.uid()) and p.role = 'admin' and (select auth.uid()) is not null) $$;
+create or replace function private.bootstrap_capture_profile()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_institution_id uuid;
+begin
+  if new.is_anonymous is true then
+    select i.id into v_institution_id from public.institutions i order by i.created_at asc limit 1;
+    if v_institution_id is not null then
+      insert into public.profiles (user_id, institution_id, doctor_id, role, capture_only)
+      values (new.id, v_institution_id, null, 'doctor', true)
+      on conflict (user_id) do nothing;
+    end if;
+  end if;
+  return new;
+end;
+$$;
 revoke all on function private.current_institution_id() from public;
 revoke all on function private.is_institution_admin() from public;
+revoke all on function private.bootstrap_capture_profile() from public, anon, authenticated;
 grant execute on function private.current_institution_id() to authenticated;
 grant execute on function private.is_institution_admin() to authenticated;
 
@@ -96,7 +114,15 @@ create policy "members insert prescriptions in institution" on public.prescripti
 create policy "members update prescriptions in institution" on public.prescriptions for update to authenticated
   using (institution_id = (select private.current_institution_id()))
   with check (institution_id = (select private.current_institution_id()));
+create policy "capture users cannot read prescription history" on public.prescriptions as restrictive for select to authenticated
+  using ((select auth.jwt()->>'is_anonymous') is distinct from 'true');
+create policy "capture users cannot update prescriptions" on public.prescriptions as restrictive for update to authenticated
+  using ((select auth.jwt()->>'is_anonymous') is distinct from 'true')
+  with check ((select auth.jwt()->>'is_anonymous') is distinct from 'true');
 -- Deliberately no DELETE policy: routine users cannot permanently erase clinical records.
+
+create trigger bootstrap_capture_profile after insert on auth.users
+  for each row execute function private.bootstrap_capture_profile();
 
 grant usage on schema public to authenticated;
 grant select, insert, update on public.prescriptions to authenticated;
