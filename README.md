@@ -1,52 +1,45 @@
 # Recetario oftalmológico
 
-Aplicación web responsiva e independiente para confeccionar, guardar, imprimir y analizar recetas oftálmicas. El proyecto no pertenece a BlackEnterprise ni reutiliza su base de código.
+Aplicación web independiente para cargar, imprimir y contabilizar recetas oftálmicas. No pertenece a BlackEnterprise ni reutiliza su base de código.
 
-## Incluye
+## Cómo se usa
 
-- Acceso con usuario y contraseña de Supabase Auth.
-- Formulario por OD/OI con esfera, cilindro, eje, adición y agudeza visual.
-- Diagnósticos por ojo (miopía, hipermetropía, tipos de astigmatismo, presbicia y anisometropía).
-- Datos del paciente, profesional, tipo de receta, DP, prisma y observaciones.
-- Impresión A4 con espacio para firma y sello, y los logos institucional y Black Óptica configurables.
-- Historial filtrable y exportación CSV.
-- Resumen de recetas, pacientes únicos, profesionales, diagnósticos y distribución diaria.
-- Configuración por institución, profesionales separados y controles de acceso con Row Level Security (RLS).
+- **Médicos:** abrir el enlace de carga `?modo=carga`. El acceso crea una sesión anónima automáticamente: no pide correo, contraseña ni una cuenta por profesional. Se elige el oftalmólogo de una lista y se completa/imprime la receta.
+- **Administrador:** abrir el enlace principal sin `?modo=carga` e ingresar con la cuenta administradora. Desde allí se administran médicos, logos y datos institucionales, historial, exportación y estadísticas.
+- La carga anónima solo puede crear recetas; las reglas de Supabase bloquean la lectura y edición del historial desde ese acceso.
 
-## Conectar el primer administrador
+## Funciones
 
-La versión de prueba ya está conectada al proyecto Supabase dedicado. `config.js` contiene el URL del proyecto y su clave pública (`sb_publishable_`); nunca se coloca `service_role` en el navegador. También se crearon los datos de prueba `Consultorio de prueba` y `Profesional de prueba`.
+- Corrección por OD/OI: esfera, cilindro, eje, adición, agudeza visual, distancia pupilar y prisma.
+- Ametropías seleccionables por ojo, tipo de receta y observaciones.
+- Impresión A4 con espacio para firma y sello, y logos configurables.
+- Registro de recetas, filtros, exportación CSV y estadísticas por fecha y diagnóstico.
+- Control por institución con Row Level Security (RLS).
 
-1. En Supabase, abrir **Authentication → Users** e invitar el correo del administrador. Mantener desactivados los registros públicos.
-2. Copiar el UUID de ese usuario y ejecutar una vez en SQL Editor:
+## Configuración de Supabase
+
+El proyecto dedicado ya está conectado; `config.js` solo contiene el URL y la clave publicable. Nunca colocar una clave `service_role` en el navegador.
+
+1. En **Authentication → Sign-in / Providers**, habilitar **Anonymous Sign-Ins** para permitir el acceso de carga sin credenciales.
+2. Conviene activar CAPTCHA/Turnstile y mantener el límite de solicitudes para desalentar el abuso del enlace.
+3. Invitar un correo como administrador en **Authentication → Users**. Asociar su UUID a la institución ejecutando en SQL Editor:
 
 ```sql
 insert into public.profiles (user_id, institution_id, role)
 select 'UUID_DEL_USUARIO', id, 'admin'
 from public.institutions
-where name = 'Consultorio de prueba'
+order by created_at
 limit 1;
 ```
 
-3. El administrador acepta la invitación y define su contraseña. Luego inicia sesión en el recetario con ese correo y contraseña.
-4. Desde **Configuración**, puede cargar el nombre y los logos de la institución, y agregar los profesionales reales.
-5. Servir la carpeta en HTTPS (por ejemplo, con un hosting estático) o localmente con `npx serve .`; no abrir `index.html` con `file://`.
+4. El administrador inicia sesión, agrega los profesionales reales y configura institución y logos en **Configuración**.
+5. Publicar el sitio con HTTPS. El enlace médico será el sitio publicado seguido de `?modo=carga`; el enlace administrador será el mismo sitio sin ese parámetro.
 
-Para instalar una instancia nueva, crear un proyecto Supabase y ejecutar `supabase.sql` en SQL Editor antes de seguir estos pasos. El repositorio de GitHub contiene solo código y configuración publicable; no guardar datos reales de pacientes allí.
+La tabla `profiles` se crea automáticamente para sesiones anónimas, con `capture_only=true`. El rol se determina desde el atributo de Auth de Supabase, no desde información enviada por el navegador. Las políticas RLS no permiten a esos usuarios consultar ni modificar recetas existentes.
 
-La primera versión no incluye carga de imágenes. Los logos se referencian por URL HTTPS en **Configuración → Identidad de impresión**.
-## Seguridad y alcance
+## Datos y privacidad
 
-- Las recetas se guardan en PostgreSQL de Supabase; nombres y correcciones no se guardan en `localStorage` ni en este repositorio.
-- RLS limita las lecturas y escrituras a miembros autenticados de la misma institución. Los usuarios no pueden eliminar recetas desde la app.
-- La sesión y su token se guardan solo en `sessionStorage` para esta pestaña del navegador.
-- Antes de incorporar pacientes reales: limitar accesos, configurar MFA y políticas de respaldo/retención en Supabase, verificar el proyecto y sus obligaciones de privacidad y habilitar HTTPS. Nunca compartir datos reales de pacientes en tickets, ramas, issues o el repositorio.
-- La impresión es un formato de asistencia y debe ser revisada y firmada/sellada por el profesional. La app no diagnostica ni sustituye el juicio clínico.
-- La base dedicada y el esquema están activos; el primer usuario debe invitarse y vincularse como administrador antes de iniciar sesión. La app todavía no está desplegada en hosting.
-
-## Notas
-
-- La interfaz carga hasta las 300 recetas más recientes por institución en la primera versión. El panel de estadísticas se calcula sobre ese conjunto cargado.
-- Sin URL/clave Supabase válidas, el formulario se muestra pero no guarda datos.
-- Logo institucional y logo de Black Óptica pueden configurarse por separado.
-
+- Los datos clínicos se guardan en la base privada de Supabase; no se escriben en este repositorio ni en el almacenamiento local del navegador.
+- Supabase conserva los usuarios anónimos hasta que se limpien. Antes de usar pacientes reales, definir retención y eliminación periódica de cuentas temporales, respaldos, acceso administrativo y obligaciones de privacidad aplicables.
+- La receta generada debe ser revisada y firmada/sellada por el profesional. La aplicación no diagnostica ni reemplaza el criterio clínico.
+- El repositorio no se debe usar para guardar datos reales de pacientes.
