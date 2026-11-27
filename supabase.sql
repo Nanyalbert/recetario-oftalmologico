@@ -53,16 +53,20 @@ create index if not exists prescriptions_institution_date_idx on public.prescrip
 create index if not exists prescriptions_patient_name_idx on public.prescriptions(institution_id, lower(patient_name));
 create index if not exists prescriptions_doctor_date_idx on public.prescriptions(doctor_id, prescription_date desc);
 
-create or replace function public.current_institution_id()
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.current_institution_id()
 returns uuid language sql stable security definer set search_path = ''
-as $$ select p.institution_id from public.profiles p where p.user_id = (select auth.uid()) $$;
-create or replace function public.is_institution_admin()
+as $$ select p.institution_id from public.profiles p where p.user_id = (select auth.uid()) and (select auth.uid()) is not null $$;
+create or replace function private.is_institution_admin()
 returns boolean language sql stable security definer set search_path = ''
-as $$ select exists(select 1 from public.profiles p where p.user_id = (select auth.uid()) and p.role = 'admin') $$;
-revoke all on function public.current_institution_id() from public;
-revoke all on function public.is_institution_admin() from public;
-grant execute on function public.current_institution_id() to authenticated;
-grant execute on function public.is_institution_admin() to authenticated;
+as $$ select exists(select 1 from public.profiles p where p.user_id = (select auth.uid()) and p.role = 'admin' and (select auth.uid()) is not null) $$;
+revoke all on function private.current_institution_id() from public;
+revoke all on function private.is_institution_admin() from public;
+grant execute on function private.current_institution_id() to authenticated;
+grant execute on function private.is_institution_admin() to authenticated;
 
 alter table public.institutions enable row level security;
 alter table public.doctors enable row level security;
@@ -70,30 +74,28 @@ alter table public.profiles enable row level security;
 alter table public.prescriptions enable row level security;
 
 create policy "institution members read institution" on public.institutions for select to authenticated
-  using (id = (select public.current_institution_id()));
+  using (id = (select private.current_institution_id()));
 create policy "institution admins update institution" on public.institutions for update to authenticated
-  using (id = (select public.current_institution_id()) and (select public.is_institution_admin()))
-  with check (id = (select public.current_institution_id()) and (select public.is_institution_admin()));
+  using (id = (select private.current_institution_id()) and (select private.is_institution_admin()))
+  with check (id = (select private.current_institution_id()) and (select private.is_institution_admin()));
 
 create policy "members read doctors in institution" on public.doctors for select to authenticated
-  using (institution_id = (select public.current_institution_id()));
+  using (institution_id = (select private.current_institution_id()));
 create policy "admins manage doctors in institution" on public.doctors for all to authenticated
-  using (institution_id = (select public.current_institution_id()) and (select public.is_institution_admin()))
-  with check (institution_id = (select public.current_institution_id()) and (select public.is_institution_admin()));
-
+  using (institution_id = (select private.current_institution_id()) and (select private.is_institution_admin()))
+  with check (institution_id = (select private.current_institution_id()) and (select private.is_institution_admin()));
 create policy "users read own profile; admins read institution profiles" on public.profiles for select to authenticated
-  using (user_id = (select auth.uid()) or (institution_id = (select public.current_institution_id()) and (select public.is_institution_admin())));
+  using (user_id = (select auth.uid()) or (institution_id = (select private.current_institution_id()) and (select private.is_institution_admin())));
 create policy "admins manage institution profiles" on public.profiles for all to authenticated
-  using (institution_id = (select public.current_institution_id()) and (select public.is_institution_admin()))
-  with check (institution_id = (select public.current_institution_id()) and (select public.is_institution_admin()));
-
+  using (institution_id = (select private.current_institution_id()) and (select private.is_institution_admin()))
+  with check (institution_id = (select private.current_institution_id()) and (select private.is_institution_admin()));
 create policy "members read prescriptions in institution" on public.prescriptions for select to authenticated
-  using (institution_id = (select public.current_institution_id()));
+  using (institution_id = (select private.current_institution_id()));
 create policy "members insert prescriptions in institution" on public.prescriptions for insert to authenticated
-  with check (institution_id = (select public.current_institution_id()) and created_by = (select auth.uid()));
+  with check (institution_id = (select private.current_institution_id()) and created_by = (select auth.uid()));
 create policy "members update prescriptions in institution" on public.prescriptions for update to authenticated
-  using (institution_id = (select public.current_institution_id()))
-  with check (institution_id = (select public.current_institution_id()));
+  using (institution_id = (select private.current_institution_id()))
+  with check (institution_id = (select private.current_institution_id()));
 -- Deliberately no DELETE policy: routine users cannot permanently erase clinical records.
 
 grant usage on schema public to authenticated;
@@ -101,6 +103,12 @@ grant select, insert, update on public.prescriptions to authenticated;
 grant select on public.doctors, public.profiles, public.institutions to authenticated;
 grant update on public.institutions to authenticated;
 grant insert, update, delete on public.doctors, public.profiles to authenticated;
+
+
+
+
+
+
 
 
 
