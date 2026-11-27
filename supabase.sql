@@ -1,4 +1,4 @@
--- Recetario oftalmol�gico independiente | PostgreSQL / Supabase
+-- Recetario oftalmológico independiente | PostgreSQL / Supabase
 -- Aplicar en Supabase SQL Editor antes de configurar el frontend.
 create extension if not exists pgcrypto;
 
@@ -100,6 +100,5 @@ grant select, insert, update on public.prescriptions to authenticated;
 grant select on public.doctors, public.profiles, public.institutions to authenticated;
 grant update on public.institutions to authenticated;
 grant insert, update, delete on public.doctors, public.profiles to authenticated;
-
 
 
