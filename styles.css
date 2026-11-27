@@ -3,3 +3,6 @@
 
 .doctor-add-row{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}.doctor-list{display:grid;gap:7px;margin-top:15px}.doctor-row{border-top:1px solid var(--line);padding-top:10px;font-size:11px;display:flex;justify-content:space-between}.doctor-row span{color:var(--muted)}@media(max-width:720px){.doctor-add-row{grid-template-columns:1fr 1fr}.doctor-add-row .button{grid-column:span 2}}
 
+
+.admin-login{margin-top:18px;border-top:1px solid var(--line);padding-top:13px}.admin-login summary{cursor:pointer;color:#6d6357;font-size:11px;font-weight:700}.admin-login label{margin:13px 0}
+
