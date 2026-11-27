@@ -42,6 +42,7 @@ create table if not exists public.prescriptions (
   oi_sph numeric(5,2), oi_cyl numeric(5,2), oi_axis smallint check (oi_axis between 0 and 180), oi_add numeric(5,2), oi_va text,
   pd numeric(5,2), prism text, lens_type text,
   od_diagnoses text[] not null default '{}', oi_diagnoses text[] not null default '{}',
+  od_other text, oi_other text,
   observations text,
   created_at timestamptz not null default now(),
   constraint patient_name_nonempty check (length(trim(patient_name)) > 0),
@@ -100,5 +101,6 @@ grant select, insert, update on public.prescriptions to authenticated;
 grant select on public.doctors, public.profiles, public.institutions to authenticated;
 grant update on public.institutions to authenticated;
 grant insert, update, delete on public.doctors, public.profiles to authenticated;
+
 
 
